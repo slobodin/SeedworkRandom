@@ -4,6 +4,7 @@
 
 #include "UObject/Object.h"
 #include "Math/Interval.h"
+#include "Traits/ElementType.h"
 #include "Pcg32Engine.h"
 #include "Random.generated.h"
 
@@ -66,9 +67,12 @@ public:
 
     FVector PointInBox(const FVector& center, const FVector& halfSize);
 
-    template<typename T>
-    T ArrayElement(const TArray<T>& arr)
+    /** The ranges below are any contiguous container: a TArray with any allocator, an array view or a C array. */
+    template<typename TRange>
+    auto ArrayElement(const TRange& range)
+        -> std::remove_cv_t<TElementType_T<decltype(MakeArrayView(range))>>
     {
+        const auto arr = MakeArrayView(range);
         if (arr.Num() > 0)
         {
             int32 idx = IntegerInRange(0, arr.Num() - 1);
@@ -83,9 +87,11 @@ public:
      * Elements with a probability of 0 or less are never picked. If no probability is positive, returns a default value,
      * the same as ArrayElement for an empty array.
      */
-    template<typename T>
-    T ArrayElementWithProbability(const TArray<T>& targetArray, const TArray<double>& probabilities)
+    template<typename TRange>
+    auto ArrayElementWithProbability(const TRange& range, TConstArrayView<double> probabilities)
+        -> std::remove_cv_t<TElementType_T<decltype(MakeArrayView(range))>>
     {
+        const auto targetArray = MakeArrayView(range);
         if (!ensure(targetArray.Num() == probabilities.Num()))
         {
             return {};
@@ -125,17 +131,18 @@ public:
         return targetArray[pickedIndex];
     }
 
-    template<typename T>
-    void ShuffleArray(TArray<T>& input)
+    template<typename TRange>
+    void ShuffleArray(TRange&& range)
     {
+        const auto input = MakeArrayView(range);
         for (int32 idx = input.Num() - 1; idx > 0; idx--)
         {
             int32 replaceIdx = IntegerInRange(0, idx);
-            input.Swap(replaceIdx, idx);
+            Swap(input[replaceIdx], input[idx]);
         }
     }
 
-    static void NormalizeProbabilities(TArray<double>& probabilities);
+    static void NormalizeProbabilities(TArrayView<double> probabilities);
 
     /** NOTE: This is not thread safe! */
     UFUNCTION(BlueprintPure, meta = (DisplayName = "GetSharedRandom", ScriptName = "GetSharedRandom"))

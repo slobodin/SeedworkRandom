@@ -152,7 +152,7 @@ FVector URandom::PointInBox(const FVector& center, const FVector& halfSize)
     return PointInBox(FBox(center - halfSize, center + halfSize));
 }
 
-void URandom::NormalizeProbabilities(TArray<double>& probabilities)
+void URandom::NormalizeProbabilities(TArrayView<double> probabilities)
 {
     double totalProb = Algo::Accumulate(probabilities, 0.0);
 
