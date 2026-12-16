@@ -3,12 +3,13 @@
 #include "Random.h"
 #include "Algo/Accumulate.h"
 #include "Algo/ForEach.h"
+#include "UObject/Class.h"
 #include <cmath>
 
 // NOTE: The distributions are written here instead of std ones, because the std algorithms are implementation-defined,
 // and the same seed would give different numbers with a different standard library.
 
-int32 URandom::IntegerInRange(int32 a, int32 b)
+int32 FRandom::IntegerInRange(int32 a, int32 b)
 {
     if (!ensure(a <= b))
     {
@@ -38,7 +39,7 @@ int32 URandom::IntegerInRange(int32 a, int32 b)
     return static_cast<int32>(a + static_cast<int64>(product >> 32));
 }
 
-double URandom::DoubleInRange(double a, double b)
+double FRandom::DoubleInRange(double a, double b)
 {
     if (!ensure(a <= b))
     {
@@ -50,7 +51,7 @@ double URandom::DoubleInRange(double a, double b)
     return result < b ? result : std::nextafter(b, a);
 }
 
-double URandom::Double()
+double FRandom::Double()
 {
     const uint64 high = Rng.Next();
     const uint64 low = Rng.Next();
@@ -59,7 +60,7 @@ double URandom::Double()
     return static_cast<double>(((high << 32) | low) >> 11) * 0x1.0p-53;
 }
 
-double URandom::NormalDistribution(double mean, double stddev)
+double FRandom::NormalDistribution(double mean, double stddev)
 {
     // Marsaglia polar method. It makes two values from each accepted pair, but the second one is dropped,
     // so that the generator has no state other than the engine.
@@ -76,24 +77,24 @@ double URandom::NormalDistribution(double mean, double stddev)
     return mean + stddev * u * FMath::Sqrt(-2.0 * FMath::Loge(lengthSquared) / lengthSquared);
 }
 
-double URandom::ExponentialDistribution(double lambda)
+double FRandom::ExponentialDistribution(double lambda)
 {
     // Inverse transform. 1 - Double() is in (0..1], so the log is finite.
     return -FMath::Loge(1.0 - Double()) / lambda;
 }
 
-bool URandom::BoolWithWeight(double weight)
+bool FRandom::BoolWithWeight(double weight)
 {
     ensure(weight >= 0.0 && weight <= 1.0);
     return Double() < weight;
 }
 
-bool URandom::Bool()
+bool FRandom::Bool()
 {
     return (Rng.Next() >> 31) != 0;
 }
 
-FVector URandom::Vector()
+FVector FRandom::Vector()
 {
     // Points outside the unit sphere are rejected, so that the directions are uniform and not denser toward the cube corners.
     FVector result;
@@ -109,7 +110,7 @@ FVector URandom::Vector()
     return result * (1.0 / FMath::Sqrt(lengthSquared));
 }
 
-FVector URandom::VectorInCone(const FVector& dir, double coneHalfAngleRad)
+FVector FRandom::VectorInCone(const FVector& dir, double coneHalfAngleRad)
 {
     const FVector axis = dir.GetSafeNormal();
     if (coneHalfAngleRad <= 0.0 || axis.IsZero())
@@ -130,7 +131,7 @@ FVector URandom::VectorInCone(const FVector& dir, double coneHalfAngleRad)
     return axis * cosAngle + (side * FMath::Cos(azimuth) + up * FMath::Sin(azimuth)) * sinAngle;
 }
 
-FRotator URandom::Rotator(bool bRoll)
+FRotator FRandom::Rotator(bool bRoll)
 {
     FRotator result;
     result.Yaw = Double() * 360.0;
@@ -139,7 +140,7 @@ FRotator URandom::Rotator(bool bRoll)
     return result;
 }
 
-FVector URandom::PointInBox(const FBox& box)
+FVector FRandom::PointInBox(const FBox& box)
 {
     const double x = DoubleInRange(box.Min.X, box.Max.X);
     const double y = DoubleInRange(box.Min.Y, box.Max.Y);
@@ -147,12 +148,12 @@ FVector URandom::PointInBox(const FBox& box)
     return FVector(x, y, z);
 }
 
-FVector URandom::PointInBox(const FVector& center, const FVector& halfSize)
+FVector FRandom::PointInBox(const FVector& center, const FVector& halfSize)
 {
     return PointInBox(FBox(center - halfSize, center + halfSize));
 }
 
-void URandom::NormalizeProbabilities(TArrayView<double> probabilities)
+void FRandom::NormalizeProbabilities(TArrayView<double> probabilities)
 {
     double totalProb = Algo::Accumulate(probabilities, 0.0);
 
@@ -162,4 +163,16 @@ void URandom::NormalizeProbabilities(TArrayView<double> probabilities)
     }
 
     Algo::ForEach(probabilities, [totalProb](double& p) { p /= totalProb; });
+}
+
+FArchive& operator<<(FArchive& ar, FRandom& random)
+{
+    FPcg32Engine::StaticStruct()->SerializeItem(ar, &random.Rng, nullptr);
+    return ar;
+}
+
+void URandom::Serialize(FArchive& ar)
+{
+    Super::Serialize(ar);
+    ar << Random;
 }

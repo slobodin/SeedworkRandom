@@ -73,12 +73,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSeedworkNormalizeProbabilitiesTest, "SeedworkR
 bool FSeedworkNormalizeProbabilitiesTest::RunTest(const FString&)
 {
     double weights[] = {0.0, 2.0, 6.0};
-    URandom::NormalizeProbabilities(weights);
+    FRandom::NormalizeProbabilities(weights);
     constexpr double expected[] = {0.0, 0.25, 0.75};
     TestTrue(TEXT("Normalization preserves relative weights and zeroes"), Algo::Compare(weights, expected));
 
     double zeroes[] = {0.0, 0.0};
-    URandom::NormalizeProbabilities(zeroes);
+    FRandom::NormalizeProbabilities(zeroes);
     TestTrue(TEXT("All-zero weights stay zero"), zeroes[0] == 0.0 && zeroes[1] == 0.0);
     return true;
 }
